@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laudus · Cromtek</title>
+<style>
+  :root {
+    --fondo: #f6f7f9; --papel: #ffffff; --tinta: #1d2330; --suave: #5d6677; --linea: #e3e6ec;
+    --acento: #1f5fbf; --acento-suave: #e8f0fc; --verde: #1d7a46; --verde-suave: #e6f4ec;
+    --rojo: #b3261e; --rojo-suave: #fbeaea; --ambar: #8a5a00; --ambar-suave: #fff4dc;
+    --radio: 10px; --sombra: 0 1px 2px rgba(20,30,50,.06), 0 2px 8px rgba(20,30,50,.05);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fondo); }
+  header { background: var(--papel); border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 5; }
+  .barra { max-width: 1100px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .marca { font-weight: 700; letter-spacing: .2px; }
+  .marca small { color: var(--suave); font-weight: 500; margin-left: 6px; }
+  nav { display: flex; gap: 4px; flex: 1; }
+  nav button { border: 0; background: none; padding: 8px 12px; border-radius: 8px; font: inherit; color: var(--suave); cursor: pointer; }
+  nav button.activo { background: var(--acento-suave); color: var(--acento); font-weight: 600; }
+  .quien { color: var(--suave); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  main { max-width: 1100px; margin: 0 auto; padding: 22px 20px 60px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--suave); margin: 0 0 18px; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--suave); }
+  input { font: inherit; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+  button.b { font: inherit; border: 1px solid var(--linea); background: var(--papel); padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  button.b.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+  button.b.verde { background: var(--verde); border-color: var(--verde); color: #fff; }
+  button.b.rojo { color: var(--rojo); border-color: #e9c4c1; }
+  button.b:disabled { opacity: .5; cursor: default; }
+  .estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .dato { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; box-shadow: var(--sombra); }
+  .dato .t { color: var(--suave); font-size: 12px; }
+  .dato .v { font-weight: 600; margin-top: 2px; }
+  .dato.mal { background: var(--rojo-suave); border-color: #e9c4c1; } .dato.mal .v { color: var(--rojo); }
+  .dato.ojo { background: var(--ambar-suave); border-color: #ecd9a8; } .dato.ojo .v { color: var(--ambar); }
+  .ped { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); margin-bottom: 14px; }
+  .ped .cab { padding: 14px 16px; display: flex; gap: 16px; align-items: start; justify-content: space-between; flex-wrap: wrap; }
+  .ped .titulo { font-weight: 600; }
+  .ped .meta { color: var(--suave); font-size: 13px; margin-top: 2px; }
+  .ped .motivo { margin-top: 6px; }
+  .ped .acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ped pre { margin: 0; padding: 12px 16px; border-top: 1px solid var(--linea); background: #fafbfc; overflow: auto; max-height: 420px;
+             font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .ped details { border-top: 1px solid var(--linea); padding: 8px 16px; color: var(--suave); font-size: 13px; }
+  .ped details pre { border: 0; padding: 8px 0 0; background: none; }
+  .verbo { display: inline-block; padding: 1px 8px; border-radius: 6px; font: 600 12px ui-monospace, Consolas, monospace; background: var(--acento-suave); color: var(--acento); margin-right: 6px; }
+  .verbo.DELETE { background: var(--rojo-suave); color: var(--rojo); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--linea); color: var(--suave); margin-left: 6px; }
+  .chip.escrita { background: var(--verde-suave); color: var(--verde); }
+  .chip.error, .chip.dudosa, .chip.rechazada { background: var(--rojo-suave); color: var(--rojo); }
+  .chip.aprobada, .chip.escribiendo { background: var(--ambar-suave); color: var(--ambar); }
+  .ojo-linea { padding: 8px 16px; background: var(--ambar-suave); color: var(--ambar); border-top: 1px solid #ecd9a8; font-size: 13px; }
+  .ojo-linea.mal { background: var(--rojo-suave); color: var(--rojo); border-color: #e9c4c1; }
+  .rechazo { display: none; gap: 8px; padding: 0 16px 14px; }
+  .rechazo.abierto { display: flex; }
+  .rechazo input { flex: 1; }
+  .aviso { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+  .aviso.error { background: var(--rojo-suave); color: var(--rojo); }
+  .aviso.ok { background: var(--verde-suave); color: var(--verde); }
+  .aviso.info { background: var(--acento-suave); color: var(--acento); }
+  .vacio { color: var(--suave); padding: 30px; text-align: center; }
+  #entrar { max-width: 360px; margin: 12vh auto; background: var(--papel); border: 1px solid var(--linea); border-radius: 14px; padding: 26px; box-shadow: var(--sombra); display: grid; gap: 12px; }
+  #entrar h1 { margin: 0; font-size: 20px; }
+  .oculto { display: none !important; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--suave); }
+  .caja { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px; box-shadow: var(--sombra); margin-bottom: 14px; }
+  .caja textarea { width: 100%; height: 74px; font: 12px ui-monospace, Consolas, monospace; padding: 8px; border: 1px solid var(--linea); border-radius: 8px; resize: vertical; }
+</style>
+</head>
+<body>
+
+<form id="entrar" class="oculto" autocomplete="on">
+  <h1>Laudus · Cromtek</h1>
+  <div class="sub" style="margin:0">Entra con tu usuario de Cromtek.</div>
+  <div id="entrar-error" class="aviso error oculto"></div>
+  <label>Correo <input id="correo" type="email" autocomplete="username" required></label>
+  <label>Clave <input id="clave" type="password" autocomplete="current-password" required></label>
+  <button class="b primario" type="submit">Entrar</button>
+</form>
+
+<div id="app" class="oculto">
+  <header>
+    <div class="barra">
+      <div class="marca">Laudus<small>Cromtek</small></div>
+      <nav>
+        <button data-tab="pendiente" class="activo">Por aprobar</button>
+        <button data-tab="en_curso">Aprobados, por escribir</button>
+        <button data-tab="historial">Historial</button>
+        <button data-tab="navegador">Este navegador</button>
+      </nav>
+      <div class="quien"><span id="yo"></span><button class="b" id="salir">Salir</button></div>
+    </div>
+  </header>
+  <main>
+    <div id="aviso" class="aviso oculto"></div>
+    <div class="estado" id="estado"></div>
+    <section id="tab-lista">
+      <h2 id="lista-titulo"></h2>
+      <p class="sub" id="lista-sub"></p>
+      <div id="lista"></div>
+    </section>
+    <section id="tab-navegador" class="oculto">
+      <h2>Este navegador</h2>
+      <p class="sub">Cada aprobación se firma con una clave que vive solo en este navegador. El programa que escribe en Laudus acepta únicamente firmas de navegadores registrados en el PC. Se registra una vez por navegador.</p>
+      <div class="caja">
+        <div><b>Clave de este navegador:</b> <span class="mono" id="clave-id"></span></div>
+        <p class="sub" style="margin:10px 0 8px">Para registrarlo, copia esta línea y córrela una vez en PowerShell, en el PC donde corre Laudus:</p>
+        <textarea id="comando" readonly></textarea>
+        <div style="margin-top:8px"><button class="b" id="copiar">Copiar</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Clave publicable (pública por diseño). Sin usuario autorizado no se ve nada: todo pasa por funciones laudus.lau_*.
+// En Laudus no se escribe desde esta página: aquí solo se aprueba. Escribe el programa del PC, y solo lo firmado aquí.
+const URL_BASE = "https://neeugizzxvxriewwrzqy.supabase.co";
+const CLAVE_PUBLICA = "sb_publishable_XeOYwDbGj_Y78QDVsjdfOQ_D1-GxTry";
+const sb = supabase.createClient(URL_BASE, CLAVE_PUBLICA, { db: { schema: "laudus" } });
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cuando = (f) => (f ? new Date(f).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+let YO = null, TAB = "pendiente", LLAVE = null;
+
+function aviso(texto, tipo = "info") {
+  const a = $("#aviso");
+  if (!texto) { a.className = "aviso oculto"; return; }
+  a.className = "aviso " + tipo; a.textContent = texto;
+  if (tipo === "ok") setTimeout(() => aviso(null), 6000);
+}
+async function rpc(fn, args = {}) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// ---------- la clave de este navegador (no sale de aquí: no se puede exportar) ----------
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+function bd() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open("cromtek-laudus", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("llaves");
+    r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
+  });
+}
+async function bdLeer(k) { const d = await bd(); return new Promise((ok, mal) => { const r = d.transaction("llaves").objectStore("llaves").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
+async function bdGuardar(k, v) { const d = await bd(); return new Promise((ok, mal) => { const t = d.transaction("llaves", "readwrite"); t.objectStore("llaves").put(v, k); t.oncomplete = () => ok(); t.onerror = () => mal(t.error); }); }
+async function llave() {
+  if (LLAVE) return LLAVE;
+  let par = await bdLeer("firma");
+  if (!par) {
+    par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+    await bdGuardar("firma", par);
+  }
+  const jwk = await crypto.subtle.exportKey("jwk", par.publicKey);
+  const id = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jwk.x + "." + jwk.y))).slice(0, 16);
+  LLAVE = { par, id, x: jwk.x, y: jwk.y };
+  return LLAVE;
+}
+async function huellaDe(p) {
+  const txt = p.metodo + "\n" + p.ruta + "\n" + (p.cuerpo ?? "");
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt)));
+}
+async function firmar(id, huella) {
+  const k = await llave();
+  const msg = new TextEncoder().encode(`laudus-escritura|${id}|${huella}`);
+  return b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k.par.privateKey, msg));
+}
+
+// ---------- sesión ----------
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("#entrar").classList.remove("oculto"); $("#app").classList.add("oculto"); return; }
+  try { YO = await rpc("lau_yo"); }
+  catch (e) {
+    await sb.auth.signOut();
+    $("#entrar").classList.remove("oculto"); $("#app").classList.add("oculto");
+    const er = $("#entrar-error"); er.textContent = e.message; er.classList.remove("oculto");
+    return;
+  }
+  $("#entrar").classList.add("oculto"); $("#app").classList.remove("oculto");
+  $("#yo").textContent = YO.email;
+  try { await llave(); } catch (e) { aviso("Este navegador no pudo crear su clave de firma: " + e.message, "error"); }
+  irA("pendiente");
+}
+$("#entrar").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const er = $("#entrar-error"); er.classList.add("oculto");
+  const { error } = await sb.auth.signInWithPassword({ email: $("#correo").value.trim().toLowerCase(), password: $("#clave").value });
+  $("#clave").value = "";
+  if (error) { er.textContent = "No pude entrar: " + error.message; er.classList.remove("oculto"); return; }
+  iniciar();
+});
+$("#salir").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+
+// ---------- estado: token y programas del PC ----------
+function pintarEstado() {
+  const ahora = Date.now(), d = [];
+  const vence = YO.token_vence ? new Date(YO.token_vence) : null;
+  const horas = vence ? (vence - ahora) / 36e5 : null;
+  d.push({ t: "Token de Laudus", v: vence ? (horas <= 0 ? "Vencido" : `Vence ${cuando(vence)}`) : "Sin dato",
+           c: horas == null || horas <= 0 ? "mal" : horas < 24 ? "ojo" : "" });
+  const lat = YO.agente_latido ? new Date(YO.agente_latido) : null;
+  const min = lat ? (ahora - lat) / 6e4 : null;
+  d.push({ t: "Programa del PC (lectura)", v: lat ? (min < 5 ? "Funcionando" : `Sin señal desde ${cuando(lat)}`) : "Sin dato", c: min == null || min >= 5 ? "mal" : "" });
+  d.push({ t: "Por aprobar", v: String(YO.pendientes), c: "" });
+  d.push({ t: "Aprobados, por escribir", v: String(YO.por_escribir), c: YO.por_escribir > 0 ? "ojo" : "" });
+  $("#estado").innerHTML = d.map((x) => `<div class="dato ${x.c}"><div class="t">${esc(x.t)}</div><div class="v">${esc(x.v)}</div></div>`).join("");
+}
+
+// ---------- pestañas ----------
+const TITULOS = {
+  pendiente: ["Por aprobar", "Lo que los orquestadores piden escribir en Laudus. Nada se escribe sin tu aprobación."],
+  en_curso: ["Aprobados, por escribir", "Ya los aprobaste. El programa del PC los escribe en unos segundos; de 23:00 a 01:30 espera."],
+  historial: ["Historial", "Todo lo que se escribió, se rechazó o falló."],
+};
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.tab)));
+async function irA(tab) {
+  TAB = tab;
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("activo", x.dataset.tab === tab));
+  $("#tab-navegador").classList.toggle("oculto", tab !== "navegador");
+  $("#tab-lista").classList.toggle("oculto", tab === "navegador");
+  aviso(null);
+  if (tab === "navegador") return pintarNavegador();
+  $("#lista-titulo").textContent = TITULOS[tab][0]; $("#lista-sub").textContent = TITULOS[tab][1];
+  cargar();
+}
+async function pintarNavegador() {
+  const k = await llave();
+  $("#clave-id").textContent = k.id;
+  $("#comando").value = `powershell -ExecutionPolicy Bypass -File "G:\\Mi unidad\\LAUDUSLOCO\\escritor\\registrar_navegador.ps1" "${k.id}.${k.x}.${k.y}"`;
+}
+$("#copiar").addEventListener("click", async () => { await navigator.clipboard.writeText($("#comando").value); aviso("Copiado.", "ok"); });
+
+// ---------- lista ----------
+function bonito(txt) { try { return JSON.stringify(JSON.parse(txt), null, 2); } catch (e) { return txt; } }
+function riesgo(p) {
+  if (p.ruta.startsWith("/DTE/")) return ["mal", "Esto envía un documento al SII. No se puede deshacer."];
+  if (p.metodo === "DELETE") return ["mal", "Esto borra un documento en Laudus."];
+  return null;
+}
+async function cargar() {
+  const caja = $("#lista");
+  caja.innerHTML = `<div class="vacio">Cargando…</div>`;
+  try {
+    YO = await rpc("lau_yo"); pintarEstado();
+    const ps = await rpc("lau_pedidos", { p_estado: TAB, p_limite: 200 });
+    if (!ps.length) { caja.innerHTML = `<div class="vacio">Nada aquí.</div>`; return; }
+    const filas = await Promise.all(ps.map(async (p) => ({ p, calza: (await huellaDe(p)) === p.huella })));
+    caja.innerHTML = filas.map(({ p, calza }) => {
+      const r = riesgo(p);
+      return `
+      <div class="ped" data-id="${p.id}">
+        <div class="cab">
+          <div>
+            <div class="titulo">#${p.id} · ${esc(p.solicitante)} <span class="chip ${esc(p.estado)}">${esc(p.estado)}</span></div>
+            <div class="meta"><span class="verbo ${esc(p.metodo)}">${esc(p.metodo)}</span><span class="mono">${esc(p.ruta)}</span> · pedido ${cuando(p.creado_en)}
+              ${p.aprobada_por ? ` · aprobó ${esc(p.aprobada_por)} ${cuando(p.aprobada_en)}` : ""}${p.terminado_en ? ` · terminó ${cuando(p.terminado_en)}` : ""}</div>
+            <div class="motivo">${esc(p.motivo)}</div>
+            ${p.nota_estado ? `<div class="meta">${esc(p.nota_estado)}</div>` : ""}
+            ${p.error ? `<div class="meta" style="color:var(--rojo)">${esc(p.error)}</div>` : ""}
+          </div>
+          <div class="acciones">
+            ${p.estado === "pendiente" ? `<button class="b verde" data-accion="aprobar" ${calza ? "" : "disabled"}>Aprobar</button>` : ""}
+            ${["pendiente", "aprobada"].includes(p.estado) ? `<button class="b rojo" data-accion="abrir-rechazo">Rechazar</button>` : ""}
+          </div>
+        </div>
+        <div class="rechazo"><input placeholder="Motivo del rechazo"><button class="b rojo" data-accion="rechazar">Confirmar rechazo</button></div>
+        ${calza ? "" : `<div class="ojo-linea mal">El contenido no calza con su huella. No se puede aprobar: avisa a LAUDUSLOCO.</div>`}
+        ${r ? `<div class="ojo-linea ${r[0]}">${esc(r[1])}</div>` : ""}
+        ${p.cuerpo ? `<pre>${esc(bonito(p.cuerpo))}</pre>` : `<pre>(sin cuerpo)</pre>`}
+        ${p.respuesta ? `<details><summary>Respuesta de Laudus${p.http ? ` (HTTP ${p.http})` : ""}</summary><pre>${esc(JSON.stringify(p.respuesta, null, 2))}</pre></details>` : ""}
+        ${p.relectura ? `<details><summary>Relectura después de escribir</summary><pre>${esc(JSON.stringify(p.relectura, null, 2))}</pre></details>` : ""}
+        <div class="mono" style="padding:8px 16px">huella ${esc((p.huella || "").slice(0, 16))}…${p.verificar ? ` · se relee en ${esc(p.verificar)}` : ""}${p.marca ? ` · marca ${esc(p.marca)}` : ""}</div>
+      </div>`;
+    }).join("");
+    caja._ps = Object.fromEntries(ps.map((p) => [p.id, p]));
+  } catch (e) { caja.innerHTML = ""; aviso(e.message, "error"); }
+}
+$("#lista").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-accion]"); if (!b) return;
+  const caja = b.closest(".ped"), id = Number(caja.dataset.id), p = $("#lista")._ps[id], acc = b.dataset.accion;
+  if (acc === "abrir-rechazo") { caja.querySelector(".rechazo").classList.toggle("abierto"); return; }
+  b.disabled = true;
+  try {
+    if (acc === "aprobar") {
+      const h = await huellaDe(p);                       // se firma lo que se ve en pantalla, no lo que diga la base
+      if (h !== p.huella) throw new Error("El contenido no calza con su huella.");
+      const k = await llave();
+      await rpc("lau_aprobar", { p_id: id, p_huella: h, p_firma: await firmar(id, h), p_clave_id: k.id });
+      aviso(`Pedido #${id} aprobado. El programa del PC lo escribe en unos segundos.`, "ok");
+    }
+    if (acc === "rechazar") {
+      const motivo = caja.querySelector(".rechazo input").value.trim();
+      if (!motivo) throw new Error("Escribe el motivo del rechazo.");
+      await rpc("lau_rechazar", { p_id: id, p_motivo: motivo }); aviso(`Pedido #${id} rechazado.`, "ok");
+    }
+    cargar();
+  } catch (e) { aviso(e.message, "error"); b.disabled = false; }
+});
+
+iniciar();
+</script>
+</body>
+</html>
