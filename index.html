@@ -166,7 +166,9 @@ async function llave() {
   return LLAVE;
 }
 async function huellaDe(p) {
-  const txt = p.metodo + "\n" + p.ruta + "\n" + (p.cuerpo ?? "");
+  let txt = p.metodo + "\n" + p.ruta + "\n" + (p.cuerpo ?? "");
+  if (p.despues_de != null) txt += "\n@despues_de=" + p.despues_de;
+  if (p.antes != null) txt += "\n@antes=" + p.antes;
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt)));
 }
 async function firmar(id, huella) {
@@ -247,6 +249,21 @@ function riesgo(p) {
   if (p.metodo === "DELETE") return ["mal", "Esto borra un documento en Laudus."];
   return null;
 }
+function revisionesTxt(p) {
+  let lista = []; try { lista = JSON.parse(p.antes || "[]"); } catch (e) { return ["(revisiones ilegibles)"]; }
+  return lista.map((r) => {
+    if (r.tipo === "saldo_factura") return `la factura ${r.salesInvoiceId} sigue pendiente con saldo de al menos $${Number(r.minimo).toLocaleString("es-CL")}`;
+    if (r.tipo === "sin_cobro_con_nota") return `no existe ya un cobro con la nota «${r.nota}» en la factura ${r.salesInvoiceId}`;
+    if (r.tipo === "campo") return `${r.ruta}: ${r.campo} ${"igual" in r ? "es " + JSON.stringify(r.igual) : "no es " + JSON.stringify(r.distinto)}`;
+    return "revisión de tipo desconocido: " + r.tipo;
+  });
+}
+async function aprobarUno(p) {
+  const h = await huellaDe(p);                           // se firma lo que se ve en pantalla, no lo que diga la base
+  if (h !== p.huella) throw new Error(`El contenido del pedido #${p.id} no calza con su huella.`);
+  const k = await llave();
+  await rpc("lau_aprobar", { p_id: p.id, p_huella: h, p_firma: await firmar(p.id, h), p_clave_id: k.id });
+}
 async function cargar() {
   const caja = $("#lista");
   caja.innerHTML = `<div class="vacio">Cargando…</div>`;
@@ -255,13 +272,20 @@ async function cargar() {
     const ps = await rpc("lau_pedidos", { p_estado: TAB, p_limite: 200 });
     if (!ps.length) { caja.innerHTML = `<div class="vacio">Nada aquí.</div>`; return; }
     const filas = await Promise.all(ps.map(async (p) => ({ p, calza: (await huellaDe(p)) === p.huella })));
-    caja.innerHTML = filas.map(({ p, calza }) => {
+    const lotes = {};
+    if (TAB === "pendiente") filas.forEach(({ p, calza }) => { if (p.lote) { (lotes[p.solicitante + "|" + p.lote] ??= { s: p.solicitante, l: p.lote, n: 0, mal: 0 }).n++; if (!calza) lotes[p.solicitante + "|" + p.lote].mal++; } });
+    const cabLotes = Object.values(lotes).filter((x) => x.n > 1).map((x) => `
+      <div class="caja" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><b>${esc(x.s)}</b> · lote «${esc(x.l)}» · ${x.n} pedidos${x.mal ? ` · <span style="color:var(--rojo)">${x.mal} no calzan</span>` : ""}<div class="meta" style="color:var(--suave);font-size:13px">Revisa cada uno abajo. Este botón los firma todos, uno por uno.</div></div>
+        <button class="b verde" data-lote="${esc(x.s + "|" + x.l)}" ${x.mal ? "disabled" : ""}>Aprobar los ${x.n}</button>
+      </div>`).join("");
+    caja.innerHTML = cabLotes + filas.map(({ p, calza }) => {
       const r = riesgo(p);
       return `
       <div class="ped" data-id="${p.id}">
         <div class="cab">
           <div>
-            <div class="titulo">#${p.id} · ${esc(p.solicitante)} <span class="chip ${esc(p.estado)}">${esc(p.estado)}</span></div>
+            <div class="titulo">#${p.id} · ${esc(p.solicitante)}${p.lote ? ` · lote «${esc(p.lote)}»` : ""} <span class="chip ${esc(p.estado)}">${esc(p.estado)}</span></div>
             <div class="meta"><span class="verbo ${esc(p.metodo)}">${esc(p.metodo)}</span><span class="mono">${esc(p.ruta)}</span> · pedido ${cuando(p.creado_en)}
               ${p.aprobada_por ? ` · aprobó ${esc(p.aprobada_por)} ${cuando(p.aprobada_en)}` : ""}${p.terminado_en ? ` · terminó ${cuando(p.terminado_en)}` : ""}</div>
             <div class="motivo">${esc(p.motivo)}</div>
@@ -276,6 +300,8 @@ async function cargar() {
         <div class="rechazo"><input placeholder="Motivo del rechazo"><button class="b rojo" data-accion="rechazar">Confirmar rechazo</button></div>
         ${calza ? "" : `<div class="ojo-linea mal">El contenido no calza con su huella. No se puede aprobar: avisa a LAUDUSLOCO.</div>`}
         ${r ? `<div class="ojo-linea ${r[0]}">${esc(r[1])}</div>` : ""}
+        ${p.despues_de != null ? `<div class="ojo-linea">Se escribe solo si antes entró el pedido #${p.despues_de}.</div>` : ""}
+        ${p.antes ? `<details open><summary>Antes de escribir, el programa comprueba en Laudus que:</summary><ul style="margin:6px 0 0 18px;padding:0">${revisionesTxt(p).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
         ${p.cuerpo ? `<pre>${esc(bonito(p.cuerpo))}</pre>` : `<pre>(sin cuerpo)</pre>`}
         ${p.respuesta ? `<details><summary>Respuesta de Laudus${p.http ? ` (HTTP ${p.http})` : ""}</summary><pre>${esc(JSON.stringify(p.respuesta, null, 2))}</pre></details>` : ""}
         ${p.relectura ? `<details><summary>Relectura después de escribir</summary><pre>${esc(JSON.stringify(p.relectura, null, 2))}</pre></details>` : ""}
@@ -286,16 +312,23 @@ async function cargar() {
   } catch (e) { caja.innerHTML = ""; aviso(e.message, "error"); }
 }
 $("#lista").addEventListener("click", async (ev) => {
+  const bl = ev.target.closest("button[data-lote]");
+  if (bl) {
+    const ps = Object.values($("#lista")._ps).filter((p) => p.estado === "pendiente" && p.lote && p.solicitante + "|" + p.lote === bl.dataset.lote).sort((a, b) => a.id - b.id);
+    if (!confirm(`Vas a aprobar ${ps.length} escrituras en Laudus. ¿Seguro?`)) return;
+    bl.disabled = true; let ok = 0;
+    try { for (const p of ps) { await aprobarUno(p); ok++; bl.textContent = `Aprobando ${ok} de ${ps.length}…`; }
+          aviso(`${ok} pedidos aprobados. El programa del PC los escribe en orden.`, "ok"); }
+    catch (e) { aviso(`Aprobé ${ok} de ${ps.length} y me detuve: ${e.message}`, "error"); }
+    cargar(); return;
+  }
   const b = ev.target.closest("button[data-accion]"); if (!b) return;
   const caja = b.closest(".ped"), id = Number(caja.dataset.id), p = $("#lista")._ps[id], acc = b.dataset.accion;
   if (acc === "abrir-rechazo") { caja.querySelector(".rechazo").classList.toggle("abierto"); return; }
   b.disabled = true;
   try {
     if (acc === "aprobar") {
-      const h = await huellaDe(p);                       // se firma lo que se ve en pantalla, no lo que diga la base
-      if (h !== p.huella) throw new Error("El contenido no calza con su huella.");
-      const k = await llave();
-      await rpc("lau_aprobar", { p_id: id, p_huella: h, p_firma: await firmar(id, h), p_clave_id: k.id });
+      await aprobarUno(p);
       aviso(`Pedido #${id} aprobado. El programa del PC lo escribe en unos segundos.`, "ok");
     }
     if (acc === "rechazar") {
