@@ -213,6 +213,10 @@ function pintarEstado() {
   const lat = YO.agente_latido ? new Date(YO.agente_latido) : null;
   const min = lat ? (ahora - lat) / 6e4 : null;
   d.push({ t: "Programa del PC (lectura)", v: lat ? (min < 5 ? "Funcionando" : `Sin señal desde ${cuando(lat)}`) : "Sin dato", c: min == null || min >= 5 ? "mal" : "" });
+  const lw = YO.escritor_latido ? new Date(YO.escritor_latido) : null;
+  const mw = lw ? (ahora - lw) / 6e4 : null;
+  d.push({ t: "Programa del PC (escritura)", v: lw ? (mw < 5 ? "Funcionando" : `Sin señal desde ${cuando(lw)}`) : "Sin dato",
+           c: mw == null || mw >= 5 ? "mal" : "" });
   d.push({ t: "Por aprobar", v: String(YO.pendientes), c: "" });
   d.push({ t: "Aprobados, por escribir", v: String(YO.por_escribir), c: YO.por_escribir > 0 ? "ojo" : "" });
   $("#estado").innerHTML = d.map((x) => `<div class="dato ${x.c}"><div class="t">${esc(x.t)}</div><div class="v">${esc(x.v)}</div></div>`).join("");
