@@ -261,7 +261,15 @@ function revisionesTxt(p) {
     if (r.tipo === "sin_cobro_con_nota") return `no existe ya un cobro con la nota «${r.nota}» en la factura ${r.salesInvoiceId}`;
     if (r.tipo === "campo") return `${r.ruta}: ${r.campo} ` + ("igual" in r ? "es " + JSON.stringify(r.igual) : "distinto" in r ? "no es " + JSON.stringify(r.distinto)
       : [r.minimo != null ? "es al menos " + r.minimo : "", r.maximo != null ? "es a lo más " + r.maximo : ""].filter(Boolean).join(" y "));
-    return "revisión de tipo desconocido: " + r.tipo;
+    const filtros = (r.cuerpo && r.cuerpo.filterBy || []).map((f) => `${f.field} ${f.operator} ${f.value}`).join(" y ");
+    const donde = `${r.ruta}${filtros ? " (" + filtros + ")" : ""}`;
+    const cond = r.campo ? ` con ${r.campo} ${"igual" in r ? "igual a " + JSON.stringify(r.igual) : "contiene" in r ? "que contenga " + JSON.stringify(r.contiene) : ""}` : "";
+    const salvo = r.salvo ? `, salvo ${JSON.stringify(r.salvo)}` : r.salvo_contiene ? `, salvo las que contengan ${JSON.stringify(r.salvo_contiene)}` : "";
+    if (r.tipo === "lista_sin") return `NO existe nada en ${donde}${cond}${salvo}`;
+    if (r.tipo === "lista_con") return `SÍ existe en ${donde} algo${cond}`;
+    if (r.tipo === "sin_cobro_con_nota_en_fecha") return `no existe ya un cobro con la nota «${r.nota}» en esa fecha`;
+    if (r.tipo === "suma") return `${r.ruta}: la suma de ${r.campo} es ${"igual" in r ? r.igual : [r.minimo != null ? "al menos " + r.minimo : "", r.maximo != null ? "a lo más " + r.maximo : ""].filter(Boolean).join(" y ")}`;
+    return "revisión de tipo " + r.tipo + " (ver detalle con LAUDUSLOCO)";
   });
 }
 async function aprobarUno(p) {
