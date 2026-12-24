@@ -217,6 +217,7 @@ function pintarEstado() {
   const mw = lw ? (ahora - lw) / 6e4 : null;
   d.push({ t: "Programa del PC (escritura)", v: lw ? (mw < 5 ? "Funcionando" : `Sin señal desde ${cuando(lw)}`) : "Sin dato",
            c: mw == null || mw >= 5 ? "mal" : "" });
+  if (YO.observadas > 0) d.push({ t: "En rojo: no cuadra", v: String(YO.observadas), c: "mal" });
   d.push({ t: "Por aprobar", v: String(YO.pendientes), c: "" });
   d.push({ t: "Aprobados, por escribir", v: String(YO.por_escribir), c: YO.por_escribir > 0 ? "ojo" : "" });
   $("#estado").innerHTML = d.map((x) => `<div class="dato ${x.c}"><div class="t">${esc(x.t)}</div><div class="v">${esc(x.v)}</div></div>`).join("");
@@ -258,7 +259,8 @@ function revisionesTxt(p) {
   return lista.map((r) => {
     if (r.tipo === "saldo_factura") return `la factura ${r.salesInvoiceId} sigue pendiente con saldo de al menos $${Number(r.minimo).toLocaleString("es-CL")}`;
     if (r.tipo === "sin_cobro_con_nota") return `no existe ya un cobro con la nota «${r.nota}» en la factura ${r.salesInvoiceId}`;
-    if (r.tipo === "campo") return `${r.ruta}: ${r.campo} ${"igual" in r ? "es " + JSON.stringify(r.igual) : "no es " + JSON.stringify(r.distinto)}`;
+    if (r.tipo === "campo") return `${r.ruta}: ${r.campo} ` + ("igual" in r ? "es " + JSON.stringify(r.igual) : "distinto" in r ? "no es " + JSON.stringify(r.distinto)
+      : [r.minimo != null ? "es al menos " + r.minimo : "", r.maximo != null ? "es a lo más " + r.maximo : ""].filter(Boolean).join(" y "));
     return "revisión de tipo desconocido: " + r.tipo;
   });
 }
@@ -274,7 +276,25 @@ async function cargar() {
   try {
     YO = await rpc("lau_yo"); pintarEstado();
     const ps = await rpc("lau_pedidos", { p_estado: TAB, p_limite: 200 });
-    if (!ps.length) { caja.innerHTML = `<div class="vacio">Nada aquí.</div>`; return; }
+    let rojas = "";
+    if (TAB !== "en_curso") {
+      const obs = await rpc("lau_observadas", { p_estado: TAB === "pendiente" ? "abierta" : "cerrada", p_limite: 100 });
+      rojas = obs.map((o) => `
+      <div class="ped" data-obs="${o.id}" style="border-color:var(--rojo)">
+        <div class="cab">
+          <div>
+            <div class="titulo" style="color:var(--rojo)">Aviso ${o.id} · ${esc(o.solicitante)} · no cuadra</div>
+            <div class="meta">avisado ${cuando(o.creado_en)}${o.cerrada_por ? ` · lo cerró ${esc(o.cerrada_por)} ${cuando(o.cerrada_en)}` : ""}</div>
+            <div class="motivo">${esc(o.motivo)}</div>
+            ${o.nota ? `<div class="meta">${esc(o.nota)}</div>` : ""}
+          </div>
+          <div class="acciones">${o.estado === "abierta" ? `<button class="b rojo" data-cerrar="${o.id}">Ya lo vi</button>` : ""}</div>
+        </div>
+        <div class="ojo-linea mal">No se pidió nada a Laudus y esto no se puede aprobar. Se resuelve por chat con ${esc(o.solicitante)}.</div>
+        ${o.detalle ? `<pre>${esc(bonito(o.detalle))}</pre>` : ""}
+      </div>`).join("");
+    }
+    if (!ps.length) { caja.innerHTML = rojas || `<div class="vacio">Nada aquí.</div>`; caja._ps = {}; return; }
     const filas = await Promise.all(ps.map(async (p) => ({ p, calza: (await huellaDe(p)) === p.huella })));
     const lotes = {};
     if (TAB === "pendiente") filas.forEach(({ p, calza }) => { if (p.lote) { (lotes[p.solicitante + "|" + p.lote] ??= { s: p.solicitante, l: p.lote, n: 0, mal: 0 }).n++; if (!calza) lotes[p.solicitante + "|" + p.lote].mal++; } });
@@ -283,7 +303,7 @@ async function cargar() {
         <div><b>${esc(x.s)}</b> · lote «${esc(x.l)}» · ${x.n} pedidos${x.mal ? ` · <span style="color:var(--rojo)">${x.mal} no calzan</span>` : ""}<div class="meta" style="color:var(--suave);font-size:13px">Revisa cada uno abajo. Este botón los firma todos, uno por uno.</div></div>
         <button class="b verde" data-lote="${esc(x.s + "|" + x.l)}" ${x.mal ? "disabled" : ""}>Aprobar los ${x.n}</button>
       </div>`).join("");
-    caja.innerHTML = cabLotes + filas.map(({ p, calza }) => {
+    caja.innerHTML = rojas + cabLotes + filas.map(({ p, calza }) => {
       const r = riesgo(p);
       return `
       <div class="ped" data-id="${p.id}">
@@ -316,6 +336,12 @@ async function cargar() {
   } catch (e) { caja.innerHTML = ""; aviso(e.message, "error"); }
 }
 $("#lista").addEventListener("click", async (ev) => {
+  const bc = ev.target.closest("button[data-cerrar]");
+  if (bc) {
+    if (!confirm("Esto solo saca el aviso de la lista. No arregla nada en Laudus. ¿Cerrarlo?")) return;
+    try { await rpc("lau_observada_cerrar", { p_id: Number(bc.dataset.cerrar), p_nota: null }); } catch (e) { aviso(e.message, "error"); }
+    cargar(); return;
+  }
   const bl = ev.target.closest("button[data-lote]");
   if (bl) {
     const ps = Object.values($("#lista")._ps).filter((p) => p.estado === "pendiente" && p.lote && p.solicitante + "|" + p.lote === bl.dataset.lote).sort((a, b) => a.id - b.id);
