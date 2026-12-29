@@ -227,7 +227,7 @@ function pintarEstado() {
 const TITULOS = {
   pendiente: ["Por aprobar", "Lo que los orquestadores piden escribir en Laudus. Nada se escribe sin tu aprobación."],
   en_curso: ["Aprobados, por escribir", "Ya los aprobaste. El programa del PC los escribe en unos segundos; de 23:00 a 01:30 espera."],
-  historial: ["Historial", "Todo lo que se escribió, se rechazó o falló."],
+  historial: ["Historial", "Todo lo que se escribió, se rechazó o falló, y los avisos cerrados. Lo más nuevo arriba, por fecha de pedido o de aviso."],
 };
 document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => irA(b.dataset.tab)));
 async function irA(tab) {
@@ -284,10 +284,10 @@ async function cargar() {
   try {
     YO = await rpc("lau_yo"); pintarEstado();
     const ps = await rpc("lau_pedidos", { p_estado: TAB, p_limite: 200 });
-    let rojas = "";
+    let avisos = [];                                     // {t, html}: en el historial van mezclados con los pedidos, por fecha
     if (TAB !== "en_curso") {
       const obs = await rpc("lau_observadas", { p_estado: TAB === "pendiente" ? "abierta" : "cerrada", p_limite: 100 });
-      rojas = obs.map((o) => `
+      avisos = obs.map((o) => ({ t: Date.parse(o.creado_en), html: `
       <div class="ped" data-obs="${o.id}" style="border-color:var(--rojo)">
         <div class="cab">
           <div>
@@ -300,9 +300,10 @@ async function cargar() {
         </div>
         <div class="ojo-linea mal">No se pidió nada a Laudus y esto no se puede aprobar. Se resuelve por chat con ${esc(o.solicitante)}.</div>
         ${o.detalle ? `<pre>${esc(bonito(o.detalle))}</pre>` : ""}
-      </div>`).join("");
+      </div>` }));
     }
-    if (!ps.length) { caja.innerHTML = rojas || `<div class="vacio">Nada aquí.</div>`; caja._ps = {}; return; }
+    const enOrden = (xs) => xs.sort((a, b) => b.t - a.t).map((x) => x.html).join("");   // lo mas nuevo arriba
+    if (!ps.length) { caja.innerHTML = enOrden(avisos) || `<div class="vacio">Nada aquí.</div>`; caja._ps = {}; return; }
     const filas = await Promise.all(ps.map(async (p) => ({ p, calza: (await huellaDe(p)) === p.huella })));
     const lotes = {};
     if (TAB === "pendiente") filas.forEach(({ p, calza }) => { if (p.lote) { (lotes[p.solicitante + "|" + p.lote] ??= { s: p.solicitante, l: p.lote, n: 0, mal: 0 }).n++; if (!calza) lotes[p.solicitante + "|" + p.lote].mal++; } });
@@ -311,9 +312,9 @@ async function cargar() {
         <div><b>${esc(x.s)}</b> · lote «${esc(x.l)}» · ${x.n} pedidos${x.mal ? ` · <span style="color:var(--rojo)">${x.mal} no calzan</span>` : ""}<div class="meta" style="color:var(--suave);font-size:13px">Revisa cada uno abajo. Este botón los firma todos, uno por uno.</div></div>
         <button class="b verde" data-lote="${esc(x.s + "|" + x.l)}" ${x.mal ? "disabled" : ""}>Aprobar los ${x.n}</button>
       </div>`).join("");
-    caja.innerHTML = rojas + cabLotes + filas.map(({ p, calza }) => {
+    const pedidos = filas.map(({ p, calza }) => {
       const r = riesgo(p);
-      return `
+      return { t: Date.parse(p.creado_en), html: `
       <div class="ped" data-id="${p.id}">
         <div class="cab">
           <div>
@@ -338,8 +339,10 @@ async function cargar() {
         ${p.respuesta ? `<details><summary>Respuesta de Laudus${p.http ? ` (HTTP ${p.http})` : ""}</summary><pre>${esc(JSON.stringify(p.respuesta, null, 2))}</pre></details>` : ""}
         ${p.relectura ? `<details><summary>Relectura después de escribir</summary><pre>${esc(JSON.stringify(p.relectura, null, 2))}</pre></details>` : ""}
         <div class="mono" style="padding:8px 16px">huella ${esc((p.huella || "").slice(0, 16))}…${p.verificar ? ` · se relee en ${esc(p.verificar)}` : ""}${p.marca ? ` · marca ${esc(p.marca)}` : ""}</div>
-      </div>`;
-    }).join("");
+      </div>` };
+    });
+    caja.innerHTML = TAB === "historial" ? enOrden([...avisos, ...pedidos])
+      : enOrden(avisos) + cabLotes + pedidos.map((x) => x.html).join("");       // por aprobar: los avisos abiertos siguen arriba
     caja._ps = Object.fromEntries(ps.map((p) => [p.id, p]));
   } catch (e) { caja.innerHTML = ""; aviso(e.message, "error"); }
 }
