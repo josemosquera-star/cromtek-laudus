@@ -65,6 +65,19 @@
   .vacio { color: var(--suave); padding: 30px; text-align: center; }
   #entrar { max-width: 360px; margin: 12vh auto; background: var(--papel); border: 1px solid var(--linea); border-radius: 14px; padding: 26px; box-shadow: var(--sombra); display: grid; gap: 12px; }
   #entrar h1 { margin: 0; font-size: 20px; }
+  .ped .cab { flex-wrap: nowrap; } .ped .texto { min-width: 0; overflow-wrap: anywhere; } .ped .titulo { font-size: 16px; } .ped .acciones { flex-shrink: 0; }
+  .vista { border-top: 1px solid var(--linea); padding: 12px 16px; } .vista:empty { display: none; }
+  .datos { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0 0 12px; } .datos div { min-width: 0; max-width: 100%; } .datos dt { color: var(--suave); font-size: 12px; } .datos dd { margin: 0; overflow-wrap: anywhere; }
+  .bloque { margin: 0 0 12px; } .bt { font-weight: 600; margin-bottom: 4px; } .bt small { color: var(--suave); font-weight: 400; margin-left: 8px; } .bt.sola { margin-bottom: 10px; }
+  .rueda { overflow-x: auto; border: 1px solid var(--linea); border-radius: 8px; }
+  .asiento { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .asiento th { text-align: left; font-size: 12px; font-weight: 500; color: var(--suave); background: #fafbfc; }
+  .asiento th, .asiento td { padding: 6px 10px; border-bottom: 1px solid var(--linea); vertical-align: top; } .asiento tbody:last-child tr:last-child td { border-bottom: 0; }
+  .asiento .num { text-align: right; white-space: nowrap; } .asiento .cta { font-weight: 600; white-space: nowrap; } .asiento .haber .nom { padding-left: 26px; }
+  .asiento tfoot td { font-weight: 600; border-bottom: 0; background: #fafbfc; } .asiento .antes { color: var(--suave); } .asiento .queda { font-weight: 600; }
+  .gris { color: var(--suave); } .falta { color: var(--rojo); font-weight: 600; } .ademas { margin-top: 4px; font-size: 13px; } .ademas b { display: block; margin-bottom: 4px; }
+  .vista .ojo-linea { border: 0; border-radius: 8px; margin-bottom: 12px; } .vista > :last-child { margin-bottom: 0; } .vista details.todo { border: 0; padding: 0; } .vista details.todo summary { margin-bottom: 8px; }
+  @media (max-width: 640px) { main { padding: 16px 10px 40px; } .ped .cab { flex-wrap: wrap; } .asiento th, .asiento td { padding: 6px 8px; } }
   .oculto { display: none !important; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--suave); }
   .caja { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px; box-shadow: var(--sombra); margin-bottom: 14px; }
@@ -126,7 +139,7 @@ const sb = supabase.createClient(URL_BASE, CLAVE_PUBLICA, { db: { schema: "laudu
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const cuando = (f) => (f ? new Date(f).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const cuando = (f) => (f ? new Date(f).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "");
 let YO = null, TAB = "pendiente", LLAVE = null;
 
 function aviso(texto, tipo = "info") {
@@ -248,6 +261,263 @@ async function pintarNavegador() {
 $("#copiar").addEventListener("click", async () => { await navigator.clipboard.writeText($("#comando").value); aviso("Copiado.", "ok"); });
 
 // ---------- lista ----------
+// ---------- vista humana: el pedido como lo leería un contador ----------
+// Sale del mismo texto que se firma. Lo que la vista no sabe explicar no se esconde: aparece en «Además lleva».
+let N = {};                                              // nombres: cuentas, productos, proveedores… (laudus.lau_nombres)
+const nada = (v) => v == null || v === "" || (typeof v === "object" && !Object.keys(v).length);
+const plata = (v) => Number(v || 0).toLocaleString("es-CL", { maximumFractionDigits: 2 });
+const pesos = (v) => (Number(v) < 0 ? "-$" : "$") + plata(Math.abs(Number(v || 0)));
+const folio = (v) => String(v ?? "");
+const fecha = (t) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(t || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(t ?? ""); };
+const ojo = (t) => `<span class="falta">${esc(t)}</span>`;
+function cuentaDe(c) {
+  if (c == null || c.accountId == null) return null;
+  const x = (N.cuentas || {})[c.accountId];
+  return x ? { n: x[0], nombre: x[1] } : { n: "?", nombre: `Cuenta sin identificar (número interno ${c.accountId})`, mal: true };
+}
+function cuentaNum(numero) { const x = Object.values(N.cuentas || {}).find((v) => v[0] === numero); return { n: numero, nombre: x ? x[1] : "" }; }
+const nombreDe = (tabla, id, que) => { const x = (N[tabla] || {})[id]; return x ? esc(Array.isArray(x) ? x[0] : x) : ojo(`${que} sin identificar (número interno ${id})`); };
+const proveedor = (id) => { const x = (N.proveedores || {})[id]; return x ? esc(x[0]) + (/\d/.test(x[1] || "") ? ` <span class="gris">${esc(x[1])}</span>` : "") : nombreDe("proveedores", id, "Proveedor"); };
+function relacionado(r) {
+  if (nada(r) || r.relatedId == null) return "";
+  const t = { S: ["proveedores", "Proveedor"], C: ["clientes", "Cliente"], E: ["personas", "Trabajador"] }[r.type];
+  return t ? nombreDe(t[0], r.relatedId, t[1]) : ojo(`${r.type} ${r.relatedId}`);
+}
+const centro = (c) => (nada(c) || nada(c.costCenterId) ? "" : (N.centros || {})[c.costCenterId] ? esc(N.centros[c.costCenterId]) : ojo("Centro " + c.costCenterId));
+const bodega = (w) => (nada(w) ? "" : w.warehouseId === "001" ? "Bodega principal" : esc(w.name || "Bodega " + w.warehouseId));
+function producto(p) {
+  if (nada(p)) return ["", ""];
+  const x = (N.productos || {})[p.productId];
+  if (x) return [esc(x[0]), esc(x[1])];
+  return [p.sku ? esc(p.sku) : ojo("?"), p.description ? esc(p.description) : ojo(`Producto sin identificar (número interno ${p.productId})`)];
+}
+
+// Copia del cuerpo donde se va borrando lo que ya se mostró; lo que queda va a «Además lleva».
+class Cuerpo {
+  constructor(o) { this.o = JSON.parse(JSON.stringify(o)); }
+  saca(ruta, desde = this.o) {
+    const ps = ruta.split("."), k = ps.pop(); let x = desde;
+    for (const p of ps) { x = x == null ? null : x[p]; }
+    if (x == null || typeof x !== "object") return undefined;
+    const v = x[k]; delete x[k]; return v;
+  }
+}
+const CAMPOS = { sku: "Código", description: "Descripción", itemDescription: "Descripción de la línea", name: "Nombre", legalName: "Razón social", VATId: "RUT", email: "Correo", DTEEmail: "Correo para DTE",
+  blocked: "Bloqueado", discontinued: "Dado de baja", archived: "Archivada", nullDoc: "Anulado", notes: "Notas", status: "Estado", date: "Fecha", issuedDate: "Fecha de emisión", dueDate: "Vencimiento",
+  deliveryDate: "Fecha de entrega", quantity: "Cantidad", unitCost: "Costo unitario", originalUnitCost: "Costo unitario en moneda de origen", unitPrice: "Precio unitario", originalUnitPrice: "Precio unitario en moneda de origen",
+  discountPercentage: "Descuento %", currencyCode: "Moneda", parityToMainCurrency: "Paridad", parity: "Paridad", items: "Línea", lines: "Línea", product: "Producto", productId: "Producto", account: "Cuenta", accountId: "Cuenta",
+  costAccount: "Cuenta de costo", incomeAccount: "Cuenta de ingreso", accountAdvance: "Cuenta de anticipos", supplier: "Proveedor", supplierId: "Proveedor", customer: "Cliente", customerId: "Cliente", warehouse: "Bodega", warehouseId: "Bodega",
+  costCenter: "Centro de costo", costCenterId: "Centro de costo", costCenterAllocation: "Centro de costo", percentage: "Porcentaje", relatedTo: "Relacionado", document: "Documento", debit: "Debe", credit: "Haber",
+  stockable: "Lleva stock", canBeSold: "Se puede vender", canBePurchased: "Se puede comprar", allowFreeDescription: "Descripción libre", unitOfMeasure: "Unidad", foreigner: "Extranjero", term: "Condición de pago", contact: "Contacto",
+  salesman: "Vendedor", dealer: "Distribuidor", deliveryNotes: "Notas de entrega", purchaseOrderNumber: "OC del cliente", purchaseOrderId: "Orden de compra", totals: "Totales", net: "Neto", VAT: "IVA", exempt: "Exento", tariff: "Derechos de aduana", total: "Total",
+  taxes: "Impuesto", rate: "Tasa %", amount: "Monto", originalAmount: "Monto en moneda de origen", totalsOriginalCurrency: "Totales en moneda de origen", bookId: "Libro", approved: "Aprobado", generated: "Generado por Laudus", createAccounting: "Genera asiento",
+  invoiceNumber: "Factura", assignCostAutomatically: "Costo automático", excludeFromJournalClosing: "Fuera de la centralización", importData: "Importación", importFolder: "Carpeta", proformaInvoice: "Proforma", creditLimit: "Límite de crédito",
+  VATRate: "IVA %", stock: "Stock", modifiedAt: "Última modificación", addressBilling: "Dirección de facturación", countyBilling: "Comuna de facturación", cityBilling: "Ciudad de facturación", activityName: "Giro", phone1: "Teléfono",
+  fiscalPeriod: "Período", docNumber: "Número", docType: "Tipo de documento", docTypeId: "Tipo de documento", type: "Tipo", traceFrom: "Viene de", customFields: "Campo propio", suppliers: "Proveedor", payments: "Pago", deposited: "Depositado",
+  SIICode: "Código SII", itemOrder: "Orden", term_name: "Condición", salesInvoices: "Factura", otherDocuments: "Otro documento", bankOfDeposit: "Banco", receiptType: "Forma de pago", category: "Categoría", code: "Código",
+  personInCharge: "Encargado", supplierQuote: "Cotización del proveedor", notesForSupplier: "Notas al proveedor", branch: "Sucursal", references: "Referencias", journalEntry: "Asiento" };
+const AUTOMATICOS = new Set(["createdAt", "createdBy", "modifiedAt", "modifiedBy", "lineId", "itemId", "traceId", "journalEntryId", "journalEntryNumber", "typeNumber", "supplierProductId", "journalEntry", "journalEntryDeposited", "journalEntryIssued", "inputId", "outputId", "purchaseInvoiceId", "receiptId"]);
+function valor(k, v) {
+  if (nada(v)) return `<span class="gris">vacío</span>`;
+  if (v === true) return "Sí"; if (v === false) return "No";
+  if (/accountId$/.test(k)) { const c = cuentaDe({ accountId: v }); return c.mal ? ojo(c.nombre) : `${esc(c.n)} ${esc(c.nombre)}`; }
+  if (k === "productId") return (N.productos || {})[v] ? esc(N.productos[v][0]) : esc(v);
+  if (k === "supplierId") return proveedor(v);
+  if (k === "customerId") return (N.clientes || {})[v] ? esc(N.clientes[v][0]) : esc(v);
+  if (k === "costCenterId") return centro({ costCenterId: v });
+  if (typeof v === "string") return /^\d{4}-\d\d-\d\dT/.test(v) ? fecha(v) : esc(v);
+  if (typeof v === "number") return /Id$|Number$|Order$/i.test(k) ? esc(v) : plata(v);
+  return esc(JSON.stringify(v));
+}
+function aplana(o, antes = [], out = []) {
+  for (const [k, v] of Object.entries(o || {})) {
+    if (v && typeof v === "object" && Object.keys(v).length) aplana(v, [...antes, k], out);
+    else out.push([[...antes, k], v]);
+  }
+  return out;
+}
+const etiqueta = (ruta) => {
+  const xs = ruta.map((k) => (/^\d+$/.test(k) ? String(Number(k) + 1) : CAMPOS[k] || k));
+  return esc(xs.filter((x, i) => x !== xs[i - 1]).join(" · ").replace(/ · (\d+)/g, " $1"));
+};
+function sobrante(c, solo) {
+  const xs = aplana(c.o).filter(([r, v]) => !nada(v) && v !== false && v !== 0 && !r.some((k) => AUTOMATICOS.has(k)));
+  return xs.length ? `<div class="ademas"><b>${solo ? "Datos" : "Además lleva"}</b>${datos(xs.map(([r, v]) => [etiqueta(r), valor(r[r.length - 1], v), true]))}</div>` : "";
+}
+const datos = (xs) => `<dl class="datos">${xs.filter((x) => x && !nada(x[1])).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+
+function tablaAsiento(ls, titulo, nota) {
+  const D = ls.reduce((s, l) => s + Number(l.debe || 0), 0), H = ls.reduce((s, l) => s + Number(l.haber || 0), 0);
+  const con = (k) => ls.some((l) => !nada(l[k])), doc = con("doc"), rel = con("rel"), cc = con("cc");
+  const cols = 3 + doc + rel + cc, cuadra = Math.abs(D - H) < 0.5;
+  return `<div class="bloque"><div class="bt">${esc(titulo)}${nota ? `<small>${esc(nota)}</small>` : ""}</div><div class="rueda"><table class="asiento">
+    <thead><tr><th>Cuenta</th><th>Nombre</th><th>Glosa</th>${doc ? "<th>Documento</th>" : ""}${rel ? "<th>Relacionado</th>" : ""}${cc ? "<th>Centro</th>" : ""}<th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+    <tbody>${ls.map((l) => `<tr class="${l.debe ? "" : "haber"}"><td class="cta">${esc(l.cuenta?.n ?? "?")}</td><td class="nom">${l.cuenta ? (l.cuenta.mal ? ojo(l.cuenta.nombre) : esc(l.cuenta.nombre)) : ojo("sin cuenta")}</td><td>${esc(l.glosa)}</td>
+      ${doc ? `<td>${esc(l.doc)}</td>` : ""}${rel ? `<td>${l.rel || ""}</td>` : ""}${cc ? `<td>${l.cc || ""}</td>` : ""}<td class="num">${l.debe ? plata(l.debe) : ""}</td><td class="num">${l.haber ? plata(l.haber) : ""}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td colspan="${cols}">${cuadra ? "Cuadra" : `<span class="falta">No cuadra: diferencia de ${pesos(D - H)}</span>`}</td><td class="num">${plata(D)}</td><td class="num">${plata(H)}</td></tr></tfoot></table></div></div>`;
+}
+function tablaItems(c, precio, titulo) {
+  const its = c.o.items; if (!Array.isArray(its) || !its.length) return "";
+  const mon = its.find((i) => i.currencyCode && i.currencyCode !== "CLP")?.currencyCode;
+  const po = its.some((i) => Array.isArray(i.traceFrom) && i.traceFrom.length);
+  const filas = its.map((i) => {
+    const [sku, desc] = producto(c.saca("product", i)), q = c.saca("quantity", i);
+    const uO = i["original" + precio[0].toUpperCase() + precio.slice(1)] ?? (/^original/.test(precio) ? i[precio] : undefined), u = i[precio] ?? uO, usa = mon ? uO ?? u : u;
+    const kO = "original" + precio[0].toUpperCase() + precio.slice(1), par = Number(i.parityToMainCurrency || 1);
+    if (i[precio] === usa || (mon && Math.abs(Number(i[precio]) - Number(usa) * par) < 1)) { delete i[precio]; if (mon) delete i.parityToMainCurrency; }
+    if (i[kO] === usa) delete i[kO];
+    if (i.currencyCode === (mon || "CLP")) delete i.currencyCode;
+    if (i.parityToMainCurrency === 1) delete i.parityToMainCurrency;
+    if ((N.productos || {}) && i.itemDescription && esc(i.itemDescription) === desc) delete i.itemDescription;
+    const tr = i.traceFrom, d = Number(i.discountPercentage || 0); let de = "";
+    if (Array.isArray(tr) && tr.length && tr.every((t) => (t.fromStep ?? "") === "2")) { de = [...new Set(tr.map((t) => ((N.lineas_po || {})[t.fromId] ? "PO " + N.lineas_po[t.fromId] : "PO sin identificar")))].join(", "); delete i.traceFrom; }
+    delete i.itemOrder;
+    return { sku, desc, q, usa, d, de, t: usa == null ? null : Number(q || 0) * Number(usa) * (1 - d / 100) };
+  });
+  const total = filas.reduce((s, f) => s + (f.t || 0), 0), val = filas.some((f) => f.usa != null);
+  return `<div class="bloque"><div class="bt">${esc(titulo)}${mon ? `<small>valores en ${esc(mon)}</small>` : ""}</div><div class="rueda"><table class="asiento">
+    <thead><tr><th>Código</th><th>Producto</th>${po ? "<th>Viene de</th>" : ""}<th class="num">Cantidad</th>${val ? `<th class="num">${precio === "unitPrice" ? "Precio" : "Costo"} unitario</th><th class="num">Total</th>` : ""}</tr></thead>
+    <tbody>${filas.map((f) => `<tr><td class="cta">${f.sku}</td><td>${f.desc}</td>${po ? `<td>${esc(f.de)}</td>` : ""}<td class="num">${plata(f.q)}</td>${val ? `<td class="num">${f.usa == null ? "" : plata(f.usa)}</td><td class="num">${f.t == null ? "" : plata(f.t)}</td>` : ""}</tr>`).join("")}</tbody>
+    ${val ? `<tfoot><tr><td colspan="${4 + (po ? 1 : 0)}">Total</td><td class="num">${plata(total)}</td></tr></tfoot>` : ""}</table></div></div>`;
+}
+const avisoAsiento = "calculado por esta página: Laudus lo genera al escribir";
+
+function vistaComprobante(c) {
+  const tipo = c.saca("type"), f = c.saca("date"), libro = c.saca("bookId"), ls = Array.isArray(c.o.lines) ? c.o.lines : [];
+  const T = { E: "egreso", I: "ingreso", T: "traspaso" }[tipo] || `tipo ${tipo}`;
+  const filas = ls.map((l) => {
+    const x = { cuenta: cuentaDe(c.saca("account", l)), glosa: c.saca("description", l), doc: c.saca("document", l), rel: relacionado(c.saca("relatedTo", l)), cc: centro(c.saca("costCenter", l)), debe: c.saca("debit", l), haber: c.saca("credit", l) };
+    if (l.originalDebit === x.debe) delete l.originalDebit; if (l.originalCredit === x.haber) delete l.originalCredit;
+    if (l.currencyCode === "CLP") delete l.currencyCode; if (l.parityToMainCurrency === 1) delete l.parityToMainCurrency;
+    return x;
+  });
+  if (libro !== "2") c.o.bookId = libro;
+  return { titulo: `Comprobante de ${T}`, monto: filas.reduce((s, l) => s + Number(l.debe || 0), 0), html: datos([["Fecha", fecha(f)], ["Notas", esc(c.saca("notes"))]]) + tablaAsiento(filas, "Asiento") };
+}
+const TIPOS_DOC = { 33: "Factura electrónica", 34: "Factura exenta electrónica", 914: "Declaración de ingreso (DIN)", 56: "Nota de débito electrónica", 61: "Nota de crédito electrónica", 46: "Factura de compra electrónica" };
+function vistaFacturaCompra(c) {
+  const dt = c.saca("docType") || {}, prov = (c.saca("supplier") || {}).supplierId, n = c.saca("docNumber"), t = c.saca("totals") || {}, cta = cuentaDe(c.saca("account")), glosa = c.saca("description");
+  const din = dt.docTypeId === 914, o = c.saca("totalsOriginalCurrency"), cc = c.saca("costCenterAllocation"), genera = c.saca("createAccounting"), ded = (c.saca("VATDeduction") || {}).deductible, imp = c.saca("importData") || {};
+  const otros = (t.taxes || []).filter((x) => x.SIICode !== "VAT"), neto = Number(t.net || 0), ex = Number(t.exempt || 0), iva = Number(t.VAT || 0), der = Number(t.tariff || 0), total = Number(t.total || 0);
+  const ccs = (cc || []).map((x) => `${centro(x.costCenter)}${x.percentage !== 100 ? " " + plata(x.percentage) + "%" : ""}`).join(", ");
+  const cuerpo = datos([["Proveedor", prov == null ? ojo("sin proveedor") : proveedor(prov)], ["Emisión", fecha(c.saca("issuedDate"))], ["Vence", fecha(c.saca("dueDate"))], ["Período", esc(c.saca("fiscalPeriod"))], ["Cuenta", cta ? (cta.mal ? ojo(cta.nombre) : `<b>${esc(cta.n)}</b> ${esc(cta.nombre)}`) : ""],
+    ["Glosa", esc(glosa)], ["Centro de costo", ccs], ["Bodega", bodega(c.saca("warehouse"))], ["Carpeta de importación", esc(imp.importFolder)], ["Proforma", esc(imp.proformaInvoice)], ["Notas", esc(c.saca("notes"))]])
+    + datos([["Neto", pesos(neto)], ex ? ["Exento", pesos(ex)] : null, der ? ["Derechos de aduana", pesos(der)] : null, ["IVA", pesos(iva) + (ded === false ? " <b>no recuperable</b>" : "")], ...otros.map((x) => [`Otro impuesto${x.SIICode ? " (código " + esc(x.SIICode) + ")" : ""}`, pesos(x.amount)]), ["Total", `<b>${pesos(total)}</b>${t.currencyCode && t.currencyCode !== "CLP" ? " " + ojo(t.currencyCode) : ""}`],
+      o && o.currencyCode && o.currencyCode !== "CLP" ? [`En ${esc(o.currencyCode)}`, `neto ${plata(o.net)} · total ${plata(o.total)} · paridad ${plata(o.parity)}`] : null]);
+  const items = tablaItems(c, din ? "originalUnitCost" : c.o.items?.[0]?.unitCost != null ? "unitCost" : "originalUnitCost", "Productos");
+  let as = "";
+  const suma = neto + ex + iva + der, puede = [33, 34, 914].includes(dt.docTypeId) && cta && !otros.length && ded !== false && Math.abs(suma - total) < 1 && prov != null;
+  if (genera === false) as = `<div class="ojo-linea">No genera asiento contable.</div>`;
+  else if (!puede) as = `<div class="ojo-linea">Laudus genera el asiento al escribir. Este caso no lo puedo mostrar por adelantado.</div>`;
+  else {
+    const f = `Factura ${n}`, ls = [{ cuenta: cta, glosa: din ? (der ? "Productos (costo más derechos)" : "Productos") : glosa, debe: neto + ex + der, cc: ccs }];
+    if (iva) ls.push({ cuenta: cuentaNum("1108002"), glosa: "IVA " + f, debe: iva, cc: ccs });
+    if (din && iva) ls.push({ cuenta: cuentaNum("2103004"), glosa: "Deuda IVA importación", haber: iva });
+    if (din && der) ls.push({ cuenta: cuentaNum("2103004"), glosa: "Deuda aranceles importación", haber: der });
+    ls.push({ cuenta: cuentaNum(din ? "2102002" : "2102001"), glosa: f, doc: folio(n), rel: nombreDe("proveedores", prov, "Proveedor"), haber: din ? neto + ex : total, cc: ccs });
+    as = tablaAsiento(ls, "Asiento", avisoAsiento);
+  }
+  return { titulo: `${TIPOS_DOC[dt.docTypeId] || dt.name || "Documento tipo " + dt.docTypeId} N° ${folio(n)}`, monto: total, html: cuerpo + as + items };
+}
+function vistaCobro(c) {
+  const code = (c.saca("receiptType") || {}).code, fs = c.saca("salesInvoices") || [], od = c.saca("otherDocuments") || [], banco = (c.saca("bankOfDeposit") || {}).bankId, dep = c.saca("deposited"), genera = c.saca("createAccounting"), otra = c.saca("accountOther"), docu = c.saca("document");
+  const ctaBanco = banco != null && (N.bancos || {})[banco] != null ? cuentaDe({ accountId: N.bancos[banco] }) : null;
+  const ls = fs.map((f) => { const x = (N.facturas || {})[f.salesInvoiceId] || [], num = f.docNumber ?? x[0]; const cli = f.customer?.customerId != null ? nombreDe("clientes", f.customer.customerId, "Cliente") : x[1] ? esc(x[1]) : "";
+    return { cuenta: cuentaNum("1104001"), glosa: num != null ? `Factura ${num}` : `Factura interna ${f.salesInvoiceId}`, doc: folio(num ?? f.salesInvoiceId), rel: cli || ojo("cliente sin identificar"), haber: f.amount }; })
+    .concat(od.map((d) => ({ cuenta: cuentaDe(d.account), glosa: d.description, doc: d.document, rel: relacionado(d.relatedTo), cc: centro(d.costCenter), ...(d.amount < 0 ? { debe: -d.amount } : { haber: d.amount }) })));
+  const total = ls.reduce((s, l) => s + Number(l.haber || 0) - Number(l.debe || 0), 0);
+  const ext = [...fs, ...od].filter((x) => x.currencyCode && x.currencyCode !== "CLP").map((x) => `${esc(x.currencyCode)} ${plata(x.originalAmount)} a ${plata(x.parityToMainCurrency)}`).join(", ");
+  const forma = { I: "Transferencia o depósito", A: "Con un anticipo del cliente", O: "Contra otra cuenta" }[code] || `Forma ${code}`;
+  const debe = code === "I" ? ctaBanco : code === "A" ? cuentaNum("2102007") : code === "O" ? cuentaDe(otra) : null;
+  const f1 = fecha(c.saca("issuedDate")), f2 = fecha(c.saca("dueDate"));
+  let h = datos([["Fecha", f1], f2 && f2 !== f1 ? ["Vence", f2] : null, ["Forma", esc(forma)], ["Banco", banco == null ? "" : ctaBanco ? `<b>${esc(ctaBanco.n)}</b> ${esc(ctaBanco.nombre)}` : ojo("Banco " + banco)], ["Documento", esc(docu)], ["En moneda extranjera", ext], ["Referencia", esc(c.saca("notes"))]]);
+  if (genera === false) h += `<div class="ojo-linea">No genera asiento contable.</div>`;
+  if (genera !== false && debe && dep === true && ls.length) h += tablaAsiento([{ cuenta: debe, glosa: code === "A" ? docu || "Anticipo" : "Cobro", doc: code === "A" ? docu : "", rel: code === "A" ? ls[0].rel : "", debe: total }, ...ls], "Asiento", avisoAsiento);
+  else if (ls.length) h += tablaAsiento(ls, "Lo que se cobra", "solo el lado del haber: este caso no lo puedo mostrar completo por adelantado").replace(/<tfoot>.*?<\/tfoot>/s, "");
+  const nums = fs.map((f) => f.docNumber ?? (N.facturas || {})[f.salesInvoiceId]?.[0] ?? f.salesInvoiceId);
+  return { titulo: nums.length ? `Cobro de factura ${nums.join(", ")}` : od[0]?.category?.code === "AC" ? "Anticipo de cliente" : "Cobro", monto: total, html: h };
+}
+function vistaBodega(c, entra) {
+  const f = fecha(c.saca("date")), w = c.saca("warehouse"), s = (c.saca("supplier") || {})?.supplierId, notas = c.saca("notes");
+  const its = tablaItems(c, "unitCost", entra ? "Entra a bodega" : "Sale de bodega");
+  return { titulo: entra ? "Entrada de bodega" : "Salida de bodega", html: datos([["Fecha", f], ["Bodega", bodega(w)], ["Proveedor", s != null ? proveedor(s) : ""], ["Notas", esc(notas)]]) + its };
+}
+function vistaOrden(c, venta, num) {
+  const p = c.saca("supplier"), k = c.saca("customer"), term = c.saca("term"), f = c.saca("issuedDate"), v = c.saca("dueDate"), notas = c.saca("notes");
+  const its = tablaItems(c, venta ? "unitPrice" : "unitCost", "Líneas");
+  return { titulo: `${venta ? "Nota de venta" : "Orden de compra"}${num ? " " + num : " nueva"}`, html: datos([["Cliente", k ? ((N.clientes || {})[k.customerId] ? nombreDe("clientes", k.customerId) : esc(k.name) || nombreDe("clientes", k.customerId, "Cliente")) : ""],
+    ["Proveedor", p ? proveedor(p.supplierId) : ""], ["Fecha", fecha(f)], ["Vence", fecha(v)], ["Condición", esc(term?.name)], ["OC del cliente", esc(c.saca("purchaseOrderNumber"))], ["Notas", esc(notas)]]) + its };
+}
+function cambios(previa, cuerpo) {                       // qué cambia frente a la última lectura del documento
+  const out = [], falta = [];
+  const ids = ["itemId", "lineId", "productId", "accountId", "supplierId", "customerId", "costCenterId", "warehouseId", "termId", "userId", "docTypeId", "relatedId", "supplierProductId"];
+  (function mira(a, b, ruta) {
+    const mismo = a && b && ids.some((i) => a[i] != null && a[i] === b[i]) && ruta.length && !/^\d+$/.test(ruta[ruta.length - 1]);
+    for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+      if (AUTOMATICOS.has(k)) continue;
+      const x = a?.[k], y = b?.[k], r = [...ruta, k];
+      if (nada(x) && nada(y)) continue;
+      if (b && !(k in b)) { if (!mismo) falta.push([r, x]); continue; }
+      if ((x && typeof x === "object") || (y && typeof y === "object")) { if (nada(y) || nada(x)) out.push([r, x, y]); else mira(x, y, r); continue; }
+      if (x !== y) out.push([r, x, y]);
+    }
+  })(previa, cuerpo, []);
+  const v = (r, x) => (x && typeof x === "object" ? aplana(x).filter(([, z]) => !nada(z)).map(([q, z]) => `${etiqueta(q)}: ${valor(q[q.length - 1], z)}`).join("<br>") || `<span class="gris">vacío</span>` : valor(r[r.length - 1], x));
+  return { out, falta, html: `<div class="rueda"><table class="asiento"><thead><tr><th>Dato</th><th>Hoy</th><th>Queda</th></tr></thead><tbody>${out.map(([r, x, y]) => `<tr><td class="nom">${etiqueta(r)}</td><td class="antes">${v(r, x)}</td><td class="queda">${v(r, y)}</td></tr>`).join("")}</tbody></table></div>` };
+}
+function vista(p) {
+  const q = p.ruta.split("?")[0], id = (/\/(\d+)$/.exec(q) || [])[1], base = q.replace(/\/\d+$/, ""), pre = (N.previas || {})[p.id];
+  let cuerpo = null; try { cuerpo = p.cuerpo ? JSON.parse(p.cuerpo) : null; } catch (e) { /* se muestra tal cual */ }
+  const COSA = { "/accounting/journal/entries": "comprobante", "/purchases/invoices": "factura de compra", "/sales/receipts": "cobro", "/purchases/payments": "pago", "/production/inputs": "entrada de bodega", "/production/outputs": "salida de bodega",
+    "/purchases/orders": "orden de compra", "/sales/orders": "nota de venta", "/sales/invoices": "factura de venta", "/production/products": "producto", "/sales/customers": "cliente", "/purchases/suppliers": "proveedor" };
+  const pinta = (o) => {
+    const c = new Cuerpo(o);
+    const f = { "/accounting/journal/entries": vistaComprobante, "/purchases/invoices": vistaFacturaCompra, "/sales/receipts": vistaCobro, "/production/inputs": (x) => vistaBodega(x, true), "/production/outputs": (x) => vistaBodega(x, false),
+      "/purchases/orders": (x) => vistaOrden(x, false, id), "/sales/orders": (x) => vistaOrden(x, true, id) }[base];
+    const v = f ? f(c) : { titulo: "", html: "" };
+    return { ...v, html: v.html + sobrante(c, !v.html) };
+  };
+  if (p.metodo === "DELETE") {
+    const v = pre && pre.datos ? pinta(pre.datos) : null;
+    return { titulo: `Borrar ${COSA[base] || "documento"} ${id || ""}`, monto: v?.monto, html: v ? `<div class="bt sola">Esto es lo que se borra<small>según la lectura del ${cuando(pre.en)}</small></div>` + v.html : `<div class="ojo-linea">No tengo una lectura del documento para mostrarlo. Lo único que se envía es la orden de borrar.</div>` };
+  }
+  if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return { titulo: p.ruta.startsWith("/DTE/") ? "Enviar al SII" : `${p.metodo} ${p.ruta}`, html: p.cuerpo ? `<pre>${esc(bonito(p.cuerpo))}</pre>` : "" };
+  const v = pinta(cuerpo);
+  if (p.metodo !== "PUT") return { ...v, titulo: v.titulo || `Crear ${COSA[base] || "documento"}${cuerpo.name || cuerpo.description ? ": " + (cuerpo.name || cuerpo.description) : ""}` };
+  const quien = base === "/production/products" ? `el producto ${pre?.datos?.sku || cuerpo.sku || id}` : base === "/sales/customers" || base === "/purchases/suppliers" ? `${base === "/sales/customers" ? "el cliente" : "el proveedor"} ${cuerpo.name || id}` : (v.titulo ? v.titulo.toLowerCase() : `${COSA[base] || "documento"} ${id || ""}`);
+  let h, corta = "";
+  if (pre && pre.datos) {
+    const d = cambios(pre.datos, cuerpo), nd = d.out.length;
+    h = `<div class="bloque"><div class="bt">Qué cambia<small>comparado con la lectura del ${cuando(pre.en)}</small></div>${nd ? d.html : `<div class="gris" style="padding:4px 0">Nada: el documento queda igual.</div>`}</div>`
+      + (d.falta.length ? `<div class="ademas"><b>Datos de hoy que no van en el envío</b>${datos(d.falta.map(([r, x]) => [etiqueta(r), x && typeof x === "object" ? esc(JSON.stringify(x)) : valor(r[r.length - 1], x)]))}</div>` : "");
+    const solo = nd === 1 ? d.out[0] : null, campo = solo && solo[0].length === 1 ? solo[0][0] : "";
+    if (campo === "blocked") corta = solo[2] ? "Bloquear" : "Desbloquear";
+    if (campo === "discontinued") corta = solo[2] ? "Dar de baja" : "Reactivar";
+    if (campo === "archived") corta = solo[2] ? "Archivar" : "Desarchivar";
+    h += `<details class="todo"><summary>Ver el documento completo como queda</summary>${v.html}</details>`;
+  } else {
+    if (base === "/sales/customers") h = datos([["Bloqueado", cuerpo.blocked ? "<b>Sí</b>" : "<b>No</b>"]]);
+    h = (h || "") + `<div class="ojo-linea">No tengo una lectura anterior del documento, así que no puedo mostrar qué cambia. Esto es lo que se envía completo:</div>` + v.html;
+  }
+  return { titulo: `${corta || "Corregir"} ${quien}`, monto: null, html: h };
+}
+function quedo(p) {                                      // con qué número quedó en Laudus
+  const d = p.relectura?.datos; if (p.estado !== "escrita" || !d) return "";
+  const j = d.journalEntryNumber ? d : d.journalEntry || d.journalEntryDeposited;
+  if (!j?.journalEntryNumber) return "";
+  return `Quedó en el comprobante ${plata(j.journalEntryNumber)}${d.typeNumber ? ` (${{ E: "egreso", I: "ingreso", T: "traspaso" }[d.type] || d.type} ${plata(d.typeNumber)})` : ""}.`;
+}
+const de = (cosa) => ("de " + cosa).replace(/^de el /, "del ");
+function cosaDe(ruta) {
+  const m = /^\/(production\/products|sales\/customers|purchases\/orders|sales\/orders|purchases\/invoices|accounting\/journal\/entries|sales\/receipts|sales\/invoices|purchases\/suppliers|production\/inputs|production\/outputs)\/([^/]+?)(\/stock)?$/.exec(ruta || "");
+  if (!m) return null;
+  const prod = (N.productos || {})[m[2]], cli = (N.clientes || {})[m[2]];
+  const n = { "production/products": prod ? "el producto " + prod[0] : "el producto " + m[2], "sales/customers": cli ? "el cliente " + cli[0] : "el cliente " + m[2], "purchases/orders": "la orden de compra " + m[2], "sales/orders": "la nota de venta " + m[2],
+    "purchases/invoices": "la factura de compra " + m[2], "accounting/journal/entries": "el comprobante " + m[2], "sales/receipts": "el cobro " + m[2], "sales/invoices": "la factura " + ((N.facturas || {})[m[2]]?.[0] ?? m[2]), "purchases/suppliers": "el proveedor " + ((N.proveedores || {})[m[2]]?.[0] ?? m[2]),
+    "production/inputs": "la entrada de bodega " + m[2], "production/outputs": "la salida de bodega " + m[2] }[m[1]];
+  return n;
+}
+
 function bonito(txt) { try { return JSON.stringify(JSON.parse(txt), null, 2); } catch (e) { return txt; } }
 function riesgo(p) {
   if (p.ruta.startsWith("/DTE/")) return ["mal", "Esto envía un documento al SII. No se puede deshacer."];
@@ -257,8 +527,19 @@ function riesgo(p) {
 function revisionesTxt(p) {
   let lista = []; try { lista = JSON.parse(p.antes || "[]"); } catch (e) { return ["(revisiones ilegibles)"]; }
   return lista.map((r) => {
-    if (r.tipo === "saldo_factura") return `la factura ${r.salesInvoiceId} sigue pendiente con saldo de al menos $${Number(r.minimo).toLocaleString("es-CL")}`;
-    if (r.tipo === "sin_cobro_con_nota") return `no existe ya un cobro con la nota «${r.nota}» en la factura ${r.salesInvoiceId}`;
+    const cosa = cosaDe(r.ruta), nf = (N.facturas || {})[r.salesInvoiceId]?.[0] ?? r.salesInvoiceId;
+    if (r.tipo === "campo" && cosa) {
+      if (r.campo === "modifiedAt" && "igual" in r) return `nadie ha cambiado ${cosa} desde que se leyó`;
+      if (r.campo === "sku" && "igual" in r) return `el código sigue siendo ${r.igual}`;
+      if (r.campo === "stock" && r.minimo != null && r.minimo === r.maximo) return `el stock ${de(cosa)} es ${r.minimo}`;
+      if (typeof r.igual === "boolean" && r.campo === "discontinued") return `${cosa} ${r.igual ? "" : "no "}está dado de baja`;
+      if (typeof r.igual === "boolean" && r.campo === "blocked") return `${cosa} ${r.igual ? "" : "no "}está bloqueado`;
+      if (typeof r.igual === "boolean" && r.campo === "archived") return `${cosa} ${r.igual ? "" : "no "}está archivada`;
+      const que = (CAMPOS[r.campo] || r.campo) + " " + de(cosa), val = (v) => (v == null || v === "" ? "vacío" : v === true ? "Sí" : v === false ? "No" : typeof v === "number" ? plata(v) : /^\d{4}-\d\d-\d\dT/.test(v) ? fecha(v) : typeof v === "object" ? JSON.stringify(v) : v);
+      return `${que}: ` + ("igual" in r ? val(r.igual) : "distinto" in r ? "distinto de " + val(r.distinto) : [r.minimo != null ? "al menos " + plata(r.minimo) : "", r.maximo != null ? "a lo más " + plata(r.maximo) : ""].filter(Boolean).join(" y "));
+    }
+    if (r.tipo === "saldo_factura") return `la factura ${nf} sigue pendiente con saldo de al menos $${Number(r.minimo).toLocaleString("es-CL")}`;
+    if (r.tipo === "sin_cobro_con_nota") return `no existe ya un cobro con la nota «${r.nota}» en la factura ${nf}`;
     if (r.tipo === "campo") return `${r.ruta}: ${r.campo} ` + ("igual" in r ? "es " + JSON.stringify(r.igual) : "distinto" in r ? "no es " + JSON.stringify(r.distinto)
       : [r.minimo != null ? "es al menos " + r.minimo : "", r.maximo != null ? "es a lo más " + r.maximo : ""].filter(Boolean).join(" y "));
     const filtros = (r.cuerpo && r.cuerpo.filterBy || []).map((f) => `${f.field} ${f.operator} ${f.value}`).join(" y ");
@@ -304,6 +585,8 @@ async function cargar() {
     }
     const enOrden = (xs) => xs.sort((a, b) => b.t - a.t).map((x) => x.html).join("");   // lo mas nuevo arriba
     if (!ps.length) { caja.innerHTML = enOrden(avisos) || `<div class="vacio">Nada aquí.</div>`; caja._ps = {}; return; }
+    let sinNombres = "";
+    try { N = (await rpc("lau_nombres", { p_ids: ps.map((p) => p.id) })) || {}; } catch (e) { N = {}; sinNombres = `<div class="aviso error">No pude cargar los nombres de cuentas, proveedores y productos: ${esc(e.message)}. Recarga antes de aprobar.</div>`; }
     const filas = await Promise.all(ps.map(async (p) => ({ p, calza: (await huellaDe(p)) === p.huella })));
     const lotes = {};
     if (TAB === "pendiente") filas.forEach(({ p, calza }) => { if (p.lote) { (lotes[p.solicitante + "|" + p.lote] ??= { s: p.solicitante, l: p.lote, n: 0, mal: 0 }).n++; if (!calza) lotes[p.solicitante + "|" + p.lote].mal++; } });
@@ -314,14 +597,16 @@ async function cargar() {
       </div>`).join("");
     const pedidos = filas.map(({ p, calza }) => {
       const r = riesgo(p);
+      let v; try { v = vista(p); } catch (e) { v = { titulo: `${p.metodo} ${p.ruta}`, html: `<div class="ojo-linea mal">No pude armar la vista de este pedido. Abajo va tal cual se envía.</div><pre>${esc(p.cuerpo ? bonito(p.cuerpo) : "(sin cuerpo)")}</pre>` }; }
       return { t: Date.parse(p.creado_en), html: `
       <div class="ped" data-id="${p.id}">
         <div class="cab">
-          <div>
-            <div class="titulo">#${p.id} · ${esc(p.solicitante)}${p.lote ? ` · lote «${esc(p.lote)}»` : ""} <span class="chip ${esc(p.estado)}">${esc(p.estado)}</span></div>
-            <div class="meta"><span class="verbo ${esc(p.metodo)}">${esc(p.metodo)}</span><span class="mono">${esc(p.ruta)}</span> · pedido ${cuando(p.creado_en)}
+          <div class="texto">
+            <div class="titulo">${esc(v.titulo)}${v.monto ? ` · ${pesos(v.monto)}` : ""} <span class="chip ${esc(p.estado)}">${esc(p.estado)}</span></div>
+            <div class="meta">#${p.id} · ${esc(p.solicitante)}${p.lote ? ` · lote «${esc(p.lote)}»` : ""} · pedido ${cuando(p.creado_en)}
               ${p.aprobada_por ? ` · aprobó ${esc(p.aprobada_por)} ${cuando(p.aprobada_en)}` : ""}${p.terminado_en ? ` · terminó ${cuando(p.terminado_en)}` : ""}</div>
             <div class="motivo">${esc(p.motivo)}</div>
+            ${quedo(p) ? `<div class="meta">${esc(quedo(p))}</div>` : ""}
             ${p.nota_estado ? `<div class="meta">${esc(p.nota_estado)}</div>` : ""}
             ${p.error ? `<div class="meta" style="color:var(--rojo)">${esc(p.error)}</div>` : ""}
           </div>
@@ -334,15 +619,18 @@ async function cargar() {
         ${calza ? "" : `<div class="ojo-linea mal">El contenido no calza con su huella. No se puede aprobar: avisa a LAUDUSLOCO.</div>`}
         ${r ? `<div class="ojo-linea ${r[0]}">${esc(r[1])}</div>` : ""}
         ${p.despues_de != null ? `<div class="ojo-linea">Se escribe solo si antes entró el pedido #${p.despues_de}.</div>` : ""}
-        ${p.antes ? `<details open><summary>Antes de escribir, el programa comprueba en Laudus que:</summary><ul style="margin:6px 0 0 18px;padding:0">${revisionesTxt(p).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
-        ${p.cuerpo ? `<pre>${esc(bonito(p.cuerpo))}</pre>` : `<pre>(sin cuerpo)</pre>`}
-        ${p.respuesta ? `<details><summary>Respuesta de Laudus${p.http ? ` (HTTP ${p.http})` : ""}</summary><pre>${esc(JSON.stringify(p.respuesta, null, 2))}</pre></details>` : ""}
-        ${p.relectura ? `<details><summary>Relectura después de escribir</summary><pre>${esc(JSON.stringify(p.relectura, null, 2))}</pre></details>` : ""}
-        <div class="mono" style="padding:8px 16px">huella ${esc((p.huella || "").slice(0, 16))}…${p.verificar ? ` · se relee en ${esc(p.verificar)}` : ""}${p.marca ? ` · marca ${esc(p.marca)}` : ""}</div>
+        <div class="vista">${v.html}</div>
+        ${p.antes ? `<details ${p.estado === "pendiente" ? "open" : ""}><summary>Antes de escribir, el programa comprueba en Laudus que:</summary><ul style="margin:6px 0 0 18px;padding:0">${revisionesTxt(p).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
+        <details class="tecnico"><summary>Detalle técnico</summary>
+          <div class="mono">${esc(p.metodo)} ${esc(p.ruta)} · huella ${esc((p.huella || "").slice(0, 16))}…${p.verificar ? ` · se relee en ${esc(p.verificar)}` : ""}${p.marca ? ` · marca ${esc(p.marca)}` : ""}</div>
+          <pre>${p.cuerpo ? esc(bonito(p.cuerpo)) : "(sin cuerpo)"}</pre>
+          ${p.respuesta ? `<b>Respuesta de Laudus${p.http ? ` (HTTP ${p.http})` : ""}</b><pre>${esc(JSON.stringify(p.respuesta, null, 2))}</pre>` : ""}
+          ${p.relectura ? `<b>Relectura después de escribir</b><pre>${esc(JSON.stringify(p.relectura, null, 2))}</pre>` : ""}
+        </details>
       </div>` };
     });
-    caja.innerHTML = TAB === "historial" ? enOrden([...avisos, ...pedidos])
-      : enOrden(avisos) + cabLotes + pedidos.map((x) => x.html).join("");       // por aprobar: los avisos abiertos siguen arriba
+    caja.innerHTML = sinNombres + (TAB === "historial" ? enOrden([...avisos, ...pedidos])
+      : enOrden(avisos) + cabLotes + pedidos.map((x) => x.html).join(""));       // por aprobar: los avisos abiertos siguen arriba
     caja._ps = Object.fromEntries(ps.map((p) => [p.id, p]));
   } catch (e) { caja.innerHTML = ""; aviso(e.message, "error"); }
 }

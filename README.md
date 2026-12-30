@@ -10,9 +10,13 @@ App web de Laudus de Cromtek, publicada con GitHub Pages. Aquí se aprueba todo 
 
 Cada aprobación se firma en el navegador con una clave que no sale de él. El programa del PC acepta solo firmas de navegadores registrados en ese PC (pestaña «Este navegador»). La firma cubre el número del pedido y su contenido exacto: si algo cambia después de aprobar, el programa no escribe.
 
+## Cómo se muestra un pedido
+
+La vista (asiento, factura, cobro, bodega, qué cambia) sale del mismo texto que se firma. Lo que la vista no sabe explicar aparece en «Además lleva», y el envío exacto está en «Detalle técnico». El asiento de facturas y cobros lo calcula la página con las reglas de Laudus; si el caso no es conocido, lo dice y no lo muestra.
+
 ## Funciones
 
-- App: `lau_yo`, `lau_pedidos(estado)`, `lau_aprobar(id, huella, firma, clave_id)`, `lau_rechazar(id, motivo)`.
+- App: `lau_yo`, `lau_pedidos(estado)`, `lau_aprobar(id, huella, firma, clave_id)`, `lau_rechazar(id, motivo)`, `lau_nombres(ids)` (números y nombres de cuentas, proveedores, clientes, personas y productos, y la última lectura del documento que se corrige o borra).
 - Orquestadores (por MCP): `lau_pedir(solicitante, motivo, metodo, ruta, cuerpo, verificar, marca)` y `lau_retirar(id, motivo)`.
 - Programa del PC: `agente_escrituras`, `agente_escritura_tomar`, `agente_escritura_terminar`.
 
