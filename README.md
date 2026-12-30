@@ -2,7 +2,7 @@
 
 App web de Laudus de Cromtek, publicada con GitHub Pages. Aquí se aprueba todo lo que los orquestadores piden escribir en Laudus.
 
-- Los pedidos viven en la base (Supabase `cromtek-operaciones`, tabla `laudus.escrituras`) y solo se leen o cambian con funciones `laudus.lau_*`, que primero revisan que el usuario tenga el permiso `laudus_aprobador`.
+- Los pedidos viven en la base (Supabase `cromtek-operaciones`, tabla `laudus.escrituras`) y solo se leen o cambian con funciones `laudus.lau_*`, que primero preguntan a `control.puede` si el usuario tiene el permiso `laudus:aprobar`.
 - Este repositorio es público: aquí no van claves de servidor, tokens ni datos. La clave que aparece en `index.html` es la clave publicable de Supabase, pública por diseño.
 - **En Laudus no se escribe desde la app.** Aquí solo se aprueba. Escribe el programa del PC (`G:\Mi unidad\LAUDUSLOCO\escritor\laudus_escritor.py`), y solo lo aprobado y firmado aquí.
 
